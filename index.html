@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rover Motion — Secure IoT Controller</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="sage">
+  <div class="app-shell">
+    <!-- Top App Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-dot" id="sensorStatusDot" aria-hidden="true"></span>
+        <div>
+          <h1>Rover Motion</h1>
+          <p class="subtitle" id="sensorStatusText">Sensors idle</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <span class="status-chip offline" id="espPresenceChip">ESP32 Offline</span>
+        <div class="theme-pills" role="group" aria-label="Material You Accent">
+          <button class="theme-chip active" data-theme-btn="sage" title="Sage" aria-label="Sage theme"></button>
+          <button class="theme-chip" data-theme-btn="ocean" title="Ocean" aria-label="Ocean theme"></button>
+          <button class="theme-chip" data-theme-btn="terracotta" title="Terracotta" aria-label="Terracotta theme"></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Context Warning Banner -->
+    <div class="banner warning hidden" id="secureContextBanner">
+      <strong>HTTPS required on phones:</strong> Browsers block motion sensors on plain HTTP. Open via HTTPS or <code>localhost</code>, or use <strong>Simulate</strong> mode below to test on desktop.
+    </div>
+
+    <main class="content">
+      <!-- Primary Control & Tilt Visualizer Card -->
+      <section class="card hero-card">
+        <div class="command-header">
+          <div class="pill-group">
+            <span class="badge" id="modeBadge">Hardware Mode</span>
+            <span class="state-pill disarmed" id="safetyStatePill">DISARMED</span>
+          </div>
+          <span class="speed-pill" id="pwmPill">Req 0 · 0%</span>
+        </div>
+
+        <div class="command-display" id="commandDisplay">STOP</div>
+
+        <!-- Circular Tilt Pad -->
+        <div class="tilt-stage">
+          <div class="tilt-pad" id="tiltPad" aria-label="Tilt visualizer">
+            <div class="axis-line axis-x"></div>
+            <div class="axis-line axis-y"></div>
+            <div class="deadzone-ring" id="deadzoneRing"></div>
+            <div class="tilt-puck" id="tiltPuck"></div>
+          </div>
+          <div class="pad-labels">
+            <span>Forward (./)</span>
+            <span>Reverse (.\)</span>
+          </div>
+        </div>
+
+        <!-- Sensor Actions -->
+        <div class="action-row">
+          <button class="btn btn-primary" id="enableSensorsBtn">Enable Sensors</button>
+          <button class="btn btn-tonal" id="calibrateBtn" disabled>Calibrate Zero</button>
+        </div>
+
+        <!-- Arm / Safety Actions -->
+        <div class="action-row">
+          <button class="btn btn-tonal" id="armBtn" disabled>Arm Rover</button>
+          <button class="btn btn-danger" id="estopBtn">E-STOP</button>
+        </div>
+
+        <div class="action-row single-row">
+          <button class="btn btn-outline" id="simulateBtn">Simulate: Off</button>
+        </div>
+      </section>
+
+      <!-- Actual Hardware Telemetry Dashboard -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Actual ESP32 Telemetry</h2>
+            <p class="helper-text">Live values reported by hardware (not local estimates)</p>
+          </div>
+          <span class="badge" id="mqttBadge">MQTT Offline</span>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <span class="metric-label">Wi-Fi Signal (RSSI)</span>
+            <span class="metric-value" id="rssiVal">--</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Comm Latency (RTT)</span>
+            <span class="metric-value" id="latencyVal">--</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">ESP32 Uptime</span>
+            <span class="metric-value" id="uptimeVal">--</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Fail-Safe Status</span>
+            <span class="metric-value" id="failsafeVal">--</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Actual Direction</span>
+            <span class="metric-value" id="hwDirVal">--</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Last ACK / Seq</span>
+            <span class="metric-value" id="ackVal">--</span>
+          </div>
+        </div>
+
+        <!-- Left & Right Motor Actual PWM Visualization -->
+        <div class="motor-bars">
+          <div class="motor-bar-row">
+            <div class="slider-header">
+              <span>Left Motors (Actual)</span>
+              <span class="mono" id="leftPwmText">--</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="leftPwmBar"></div>
+            </div>
+          </div>
+          <div class="motor-bar-row">
+            <div class="slider-header">
+              <span>Right Motors (Actual)</span>
+              <span class="mono" id="rightPwmText">--</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="rightPwmBar"></div>
+            </div>
+          </div>
+        </div>
+
+        <p class="helper-text">Last telemetry packet: <code id="lastTelemetryTs">Never</code></p>
+      </section>
+
+      <!-- Motion Tuning & Axis Telemetry -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Motion &amp; Sensor Tuning</h2>
+          <span class="badge" id="rateBadge">0 Hz</span>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <span class="metric-label">Pitch (β · Front/Back)</span>
+            <span class="metric-value" id="betaVal">0.0°</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Roll (γ · Left/Right)</span>
+            <span class="metric-value" id="gammaVal">0.0°</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Yaw (α · Z-Axis)</span>
+            <span class="metric-value" id="alphaVal">0.0°</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Sensor Integrity</span>
+            <span class="metric-value" id="integrityVal">Waiting</span>
+          </div>
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-header">
+            <label for="deadzoneSlider">Neutral Deadzone</label>
+            <span class="mono" id="deadzoneVal">15°</span>
+          </div>
+          <input type="range" id="deadzoneSlider" min="5" max="30" step="1" value="15" />
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-header">
+            <label for="sensitivitySlider">Max Tilt Angle (Sensitivity)</label>
+            <span class="mono" id="sensitivityVal">45°</span>
+          </div>
+          <input type="range" id="sensitivitySlider" min="25" max="60" step="1" value="45" />
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-header">
+            <label for="maxSpeedSlider">Maximum Speed Limit (PWM)</label>
+            <span class="mono" id="maxSpeedVal">220</span>
+          </div>
+          <input type="range" id="maxSpeedSlider" min="100" max="255" step="5" value="220" />
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-header">
+            <label for="filterSlider">Sensor Noise Smoothing</label>
+            <span class="mono" id="filterVal">30%</span>
+          </div>
+          <input type="range" id="filterSlider" min="0" max="80" step="5" value="30" />
+        </div>
+      </section>
+
+      <!-- Authenticated Secure MQTT & Pairing Card -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Secure Broker &amp; Pairing</h2>
+          <span class="badge" id="sessionBadge">No Session</span>
+        </div>
+
+        <div class="form-grid">
+          <input type="text" id="brokerUrlInput" class="text-input" placeholder="wss://your-cluster.hivemq.cloud:8884/mqtt" aria-label="Broker WSS URL" />
+          <div class="action-row">
+            <input type="text" id="mqttUserInput" class="text-input" placeholder="MQTT Username" aria-label="MQTT Username" />
+            <input type="password" id="mqttPassInput" class="text-input" placeholder="MQTT Password" aria-label="MQTT Password" />
+          </div>
+          <div class="action-row">
+            <input type="text" id="carIdInput" class="text-input" value="thakur-rover-01" placeholder="Car ID" aria-label="Car ID" />
+            <input type="password" id="pinInput" class="text-input" placeholder="Pairing PIN" aria-label="Pairing PIN" />
+          </div>
+          <button class="btn btn-primary" id="connectBtn">Connect to Broker</button>
+        </div>
+
+        <p class="helper-text">
+          Credentials stay in memory only (never stored in code). Payload: <code id="payloadPreview">{"dir":"S","speed":0}</code>
+        </p>
+      </section>
+
+      <!-- Connection & Safety Event Log -->
+      <section class="card">
+        <details class="guide-details">
+          <summary class="guide-summary">
+            <span>Connection &amp; Safety Event Log</span>
+            <span class="badge" id="logCountBadge">0</span>
+          </summary>
+          <div class="guide-body">
+            <div class="event-log" id="eventLog"></div>
+            <button class="btn btn-outline" id="clearLogBtn">Clear Log</button>
+          </div>
+        </details>
+      </section>
+
+      <!-- Hardware Pinout & Compatibility Reference -->
+      <section class="card">
+        <details class="guide-details">
+          <summary class="guide-summary">
+            <span>Hardware Pinout &amp; Compatibility</span>
+            <span class="badge">ESP32 38-Pin</span>
+          </summary>
+          <div class="guide-body">
+            <p class="helper-text">
+              <strong>Physical Cutoff:</strong> Always include a physical battery kill switch in series with the L298N 12V supply for bench/floor testing.
+            </p>
+            <div class="pinout-table">
+              <div><span>ENA (Left PWM)</span><code>GPIO 25</code></div>
+              <div><span>IN1 (Left A)</span><code>GPIO 26</code></div>
+              <div><span>IN2 (Left B)</span><code>GPIO 27</code></div>
+              <div><span>IN3 (Right A)</span><code>GPIO 14</code></div>
+              <div><span>IN4 (Right B)</span><code>GPIO 13</code></div>
+              <div><span>ENB (Right PWM)</span><code>GPIO 32</code></div>
+            </div>
+            <p class="helper-text">
+              <strong>Firmware Compatibility:</strong> ESP32 Arduino Core <code>2.x</code> &amp; <code>3.x</code> · <code>PubSubClient 2.8+</code> · Arduino IDE &amp; ArduinoDroid.
+            </p>
+          </div>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
