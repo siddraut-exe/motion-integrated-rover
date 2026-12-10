@@ -1,70 +1,95 @@
-# A 4 wheel drive car integrated with websocket and indigeneous website , motion control
-# Rover Motion — Online Integration
+<div align="center">
+  <img src="assets/banner.svg" alt="Rover Motion — Internet-connected robotics" width="100%">
 
-**Next-generation motion-controlled robotics through IoT, embedded systems and web technologies.**
+  # Rover Motion
+  **Smartphone motion control for an internet-connected ESP32 rover**
+
+  ![ESP32](https://img.shields.io/badge/ESP32-embedded-32383E?logo=espressif&logoColor=white)
+  ![MQTT](https://img.shields.io/badge/MQTT-IoT-660066)
+  ![JavaScript](https://img.shields.io/badge/JavaScript-web-F7DF1E?logo=javascript&logoColor=black)
+  ![License](https://img.shields.io/badge/license-MIT-blue)
+  ![Status](https://img.shields.io/badge/status-alpha-orange)
+
+  [Live controller](https://rover-online-integration.netlify.app/) · [Hardware](docs/HARDWARE.md) · [Security](SECURITY.md) · [Release notes](RELEASE_NOTES.md)
+</div>
 
 ## Overview
 
-Rover Motion is an internet-based robotic control platform that transforms a smartphone into an intelligent motion controller for an ESP32-powered 4WD robotic rover.
+Rover Motion connects smartphone orientation input to a four-wheel educational robot. A browser-based interface translates pitch and roll into movement requests, with MQTT carrying messages between the controller and an ESP32. The ESP32 drives an L298N dual-channel motor driver. The controller and device need not share the same local network.
 
-Unlike conventional Bluetooth or local Wi-Fi-controlled robots, Rover Motion utilizes MQTT communication and a cloud-hosted web interface, allowing the controller and rover to operate on separate internet-connected networks.
+The project explores embedded programming, web interfaces, IoT communication and human–machine interaction without requiring a dedicated mobile application.
 
-The system translates real-time smartphone orientation data into directional movement and dynamic motor speed commands, creating an intuitive, responsive and immersive robotic control experience without requiring a dedicated mobile application.
+## Features
 
-## Key Features
+| Capability | Purpose |
+| --- | --- |
+| Motion control | Orientation-based direction and variable PWM |
+| Sensor tuning | Neutral calibration, deadzone, sensitivity and filtering |
+| Simulation | Explore the interface without moving physical hardware |
+| Broker connection | MQTT over WebSockets in the browser; TLS-capable ESP32 client |
+| Session control | Pairing PIN, arming and command sequence handling |
+| Hardware telemetry | Device presence, RSSI, uptime, PWM and acknowledgements |
+| Motor transitions | PWM ramping and zero-cross reversal handling |
+| Safety logic | Latched emergency stop, disarming and command timeout |
+| Reconnection | Scheduled retries and connection backoff |
 
-- **Internet-Based Control:** Control the rover through internet-connected devices without requiring a shared local network.
-- **Motion-Based Navigation:** Utilize smartphone pitch and roll for intuitive directional control.
-- **Dynamic PWM Control:** Adjust motor speed according to the intensity of smartphone tilt.
-- **Real-Time Sensor Visualization:** Monitor pitch, roll and yaw orientation data.
-- **Motion Calibration:** Establish a personalized neutral phone position.
-- **Adjustable Deadzone:** Minimize unintended movement caused by minor sensor fluctuations.
-- **Emergency Stop:** Immediately issue a motor stop command through the web interface.
-- **Automatic Fail-Safe:** Stop the rover when incoming commands are interrupted.
-- **Simulation Mode:** Explore and test the control interface without physical hardware.
-- **MQTT Communication:** Enable lightweight communication between the web controller and ESP32.
-- **Automatic Reconnection:** Recover Wi-Fi and MQTT connectivity after interruptions.
-- **Cross-Platform Accessibility:** Access the controller directly through a compatible web browser.
+These are source-level capabilities of the GitHub main branch inspected on 10 December 2026; they are not a certification or a record of successful hardware tests. The public Netlify page inspected that day still exposed the earlier controller. Verify the deployed revision before using it with newer firmware.
 
-## Technology Stack
+## System architecture
 
-- ESP32 Microcontroller
-- L298N Dual H-Bridge Motor Driver
-- Arduino C++
-- HTML5, CSS3 and JavaScript
-- MQTT Communication Protocol
-- WebSocket Communication
-- Device Orientation API
-- Pulse Width Modulation (PWM)
-- Netlify Cloud Hosting
+![Architecture diagram](assets/architecture.svg)
 
-## System Architecture
+## Concept demonstration
 
-Smartphone Motion Sensors → Web Control Interface → MQTT Broker → ESP32 Microcontroller → L298N Motor Driver → 4WD Robotic Rover
+![Illustrated motion control sequence](assets/demo.gif)
 
-## Development Roadmap
+*Illustration only — not footage, a website screenshot or measured telemetry.*
 
-- Authenticated and encrypted MQTT communication
-- Secure device pairing
-- Bidirectional hardware telemetry
-- Intelligent acceleration and deceleration
-- Real-time communication latency monitoring
-- Adaptive sensor filtering
-- Advanced fail-safe architecture
-- Non-blocking firmware execution
-- Command acknowledgement and synchronization
-- Enhanced hardware diagnostics
+## Project structure
 
-## Live Web Application
+```text
+motion-integrated-rover/
+├── index.html              # Browser interface
+├── styles.css              # Interface styles
+├── app.js                  # Sensors, controller and MQTT logic
+├── esp32_rover_car.ino      # Embedded firmware
+├── assets/                 # Documentation visuals
+├── docs/                   # Hardware and verification notes
+├── README.md
+├── LICENSE
+├── SECURITY.md
+├── CHANGELOG.md
+└── RELEASE_NOTES.md
+```
 
-https://rover-online-integration.netlify.app/
+## Hardware and software
 
-## Project Vision
+ESP32 development board, L298N dual H-bridge, four small TT DC motors, suitable supervised educational rover chassis, and a compatible smartphone browser. The firmware uses Arduino C++ with the ESP32 Arduino core and PubSubClient. The web application uses HTML, CSS, JavaScript, browser orientation events and MQTT.js.
 
-Rover Motion aims to bridge the gap between conventional robotic control systems and modern internet-connected intelligent machines by combining embedded systems, IoT communication, human-machine interaction and web technologies into a unified robotic control ecosystem.
+See [hardware signal reference](docs/HARDWARE.md) and [verification checklist](docs/VALIDATION.md). For safety, use simulation first; keep any physical demonstration supervised, stationary and in a controlled area. The web stop is not a substitute for an independent physical cutoff.
 
-Designed as an extensible platform for robotics research, education, experimentation and future intelligent navigation systems.
+## Security and limitations
 
-**Beyond conventional control. Beyond local connectivity.**
+- The earlier public-broker implementation has no meaningful command authentication. Do not operate hardware using that deployment.
+- The newer branch contains broker authentication and TLS support, but configuration and actual certificate validation must be verified.
+- Placeholder secrets and example pairing values must never be used as production credentials. Restrict broker permissions per device and controller; keep secrets out of Git.
+- Browser sensor support, network responsiveness, electrical suitability and stopping behavior are not independently verified.
+- PWM is a commanded electrical duty-cycle value, not a measured wheel speed.
 
-*Engineering motion through intelligence.*
+Read [SECURITY.md](SECURITY.md) before enabling physical control.
+
+## Roadmap
+
+- Align the hosted deployment with the current source revision.
+- Verify compilation, encrypted connections, authorization and session handling.
+- Add automated protocol tests and supervised bench-test evidence.
+- Capture authentic interface screenshots and a hardware demonstration.
+- Improve diagnostics and documentation as the project evolves.
+
+## Contributing and license
+
+Issues and focused pull requests are welcome. Describe the revision, expected behavior, reproduction steps and test evidence; remove credentials and device secrets from logs.
+
+MIT — see [LICENSE](LICENSE). The project is an experimental educational prototype.
+
+**Maintainer:** [siddraut-exe](https://github.com/siddraut-exe)
